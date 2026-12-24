@@ -35,6 +35,7 @@ namespace ReSkin36
             foreach (string c in new[] { Classes + Prog, Appli })
             {
                 Ecrire(c + @"\shell\open\command", "", Commande);
+                Ecrire(c + @"\shell\open", "MultiSelectModel", "Player"); // sinon l'Explorateur refuse d'ouvrir plus de 15 videos
                 Ecrire(c + @"\DefaultIcon", "", "\"" + Exe + "\",0");
             }
             Ecrire(Classes + Prog, "", "Vidéo");
@@ -70,7 +71,7 @@ namespace ReSkin36
         }
 
         // Si le dossier de 36VLCReSkin a ete deplace, remettre le bon chemin.
-        public static void Actualiser() { try { if (Declare && Lire(Classes + Prog + @"\shell\open\command", "") != Commande) Declarer(); } catch (Exception) { } }
+        public static void Actualiser() { try { if (Declare && (Lire(Classes + Prog + @"\shell\open\command", "") != Commande || Lire(Classes + Prog + @"\shell\open", "MultiSelectModel") == null)) Declarer(); } catch (Exception) { } }
 
         static string Demander(int quoi, string x) { uint n = 512; var s = new StringBuilder(512); return AssocQueryString(0, quoi, x, null, s, ref n) == 0 ? s.ToString() : ""; }
         public static bool EstPourNous(string x)

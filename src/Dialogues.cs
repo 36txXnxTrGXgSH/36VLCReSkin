@@ -69,7 +69,7 @@ namespace ReSkin36
                 case "Aide":
                     I(m, "Raccourcis clavier", null, delegate { Dialogue.Info(f, "Raccourcis clavier", "Alt : afficher ou masquer le menu\nEspace : lecture / pause\nF, F11 ou double-clic : plein écran\nÉchap : quitter le plein écran\n← → : 10 s     Ctrl+← → : 1 min\n↑ ↓ ou molette sur la vidéo : volume     M : muet\nMolette sur la barre du bas : avancer, reculer\n+ − : vitesse     E : image par image\nN P : suivant, précédent     S : stop\nV : sous-titres     B : piste audio\nL : répétition     R : aléatoire\nCtrl+L : liste     Ctrl+T : premier plan\nCtrl+E : réglages étendus     Ctrl+P : paramètres"); });
                     I(m, "Gestes tactiles", null, delegate { Dialogue.Info(f, "Gestes tactiles", "Glisser à droite ou à gauche : avancer, reculer\nGlisser en hauteur, côté droit : volume\nGlisser en hauteur, côté gauche : luminosité\nToucher au centre : lecture / pause\nToucher sur un côté : afficher ou masquer la barre\nToucher 2 fois : plein écran\nMaintenir : lecture 2×, tant que le doigt est posé\nToucher à 2 doigts, côté droit : sous-titres suivants\nToucher à 2 doigts, côté gauche : piste audio suivante\nÉcarter 2 doigts : remplir l'écran\nPincer : revoir l'image entière"); });
-                    I(m, "À propos", null, delegate { Dialogue.Info(f, "À propos", "36VLCReSkin 1.0\nInterface légère pour le moteur de VLC.\nProjet indépendant, sans lien avec VideoLAN.\n\nMoteur : VLC " + f.M.Version + "\n" + f.M.Dossier); }); break;
+                    I(m, "À propos", null, delegate { Dialogue.Info(f, "À propos", "36VLCReSkin 1.1\nInterface légère pour le moteur de VLC.\nProjet indépendant, sans lien avec VideoLAN.\n\nMoteur : VLC " + f.M.Version + "\n" + f.M.Dossier); }); break;
             }
         }
     }
@@ -252,6 +252,13 @@ namespace ReSkin36
             Win.SetDllDirectory(""); // le dossier courant est celui de la video ouverte : ne jamais y chercher de DLL
             if (args.Length == 1 && args[0] == "--declarer") { Associations.Declarer(); return; }
             if (args.Length == 1 && args[0] == "--retirer") { Associations.Retirer(); return; }
+            if (Instance.Transmettre(args)) return;
+            Lancer(args);
+        }
+        // A part : un programme qui ne fait que transmettre sa video n'a pas a charger toute l'interface.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static void Lancer(string[] args)
+        {
             Moteur.Prechauffer();
             var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
             app.DispatcherUnhandledException += delegate(object s, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)

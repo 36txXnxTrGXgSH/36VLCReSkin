@@ -37,6 +37,7 @@ Un VLC **portable** ne s'inscrit nulle part. S'il est introuvable, une fenêtre 
 - **En fenêtre** : barre fondue en bas de la vidéo.
 - **Agrandi ou plein écran** : barre flottante. Attrapez-la entre deux boutons pour la déplacer.
 - **Alt** ou clic droit : le menu complet.
+- **Plusieurs vidéos à la fois** : sélectionnez-les et ouvrez-les, la première démarre et les autres suivent dans la liste de lecture. Une vidéo ouverte plus tard rejoint la même fenêtre.
 - **Molette** : volume sur la vidéo, avance et recul sur la barre du bas.
 - **Ctrl+P** : boutons de chaque barre, ordre, couleur, opacité.
 - **Ctrl+E** : égaliseur, image, décalage du son et des sous-titres.
@@ -84,6 +85,7 @@ Rien à installer : le script utilise le compilateur C# fourni avec Windows. Fer
 |---|---|
 | `src\Vlc.cs` | recherche de VLC, moteur |
 | `src\Fenetre.cs` | fenêtre, clavier, souris |
+| `src\Instance.cs` | fenêtre unique : regroupe les vidéos ouvertes ensemble |
 | `src\Calques.cs` | barres transparentes |
 | `src\Tactile.cs` | gestes, luminosité |
 | `src\Dialogues.cs` | menus, réglages |

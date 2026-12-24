@@ -30,7 +30,8 @@ namespace ReSkin36
         Win.PLACEMENT avantPlein; Win.POINT souris; DateTime activite = DateTime.MinValue, messageFin = DateTime.MinValue, dernierSaut, figeJusqua; string message;
         Win.RECT dernierRect; double derniereEch;
         bool curseurCache, altSeul; ContextMenu menuOuvert;
-        readonly DispatcherTimer minuterie = new DispatcherTimer(), clic = new DispatcherTimer();
+        readonly DispatcherTimer minuterie = new DispatcherTimer(), clic = new DispatcherTimer(), attente = new DispatcherTimer();
+        int lotDebut, lotJoue = -1; DateTime lotDernier = DateTime.MinValue, lotArrive, lotLance;
         Point clicDebut; bool enfonce, pauseParClic; readonly Random hasard = new Random(); readonly List<int> dejaLus = new List<int>(); DateTime eveil;
         readonly WindowChrome cadre = new WindowChrome { CaptionHeight = 0, ResizeBorderThickness = new Thickness(6), GlassFrameThickness = new Thickness(0, 0, 0, 1), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false };
 
@@ -84,7 +85,9 @@ namespace ReSkin36
             minuterie.Interval = TimeSpan.FromMilliseconds(100); minuterie.Tick += delegate { Tic(); }; minuterie.Start();
             clic.Interval = TimeSpan.FromMilliseconds(Math.Min(220, Win.GetDoubleClickTime())); clic.Tick += delegate { clic.Stop(); if (R.ClicPause && Index >= 0) { pauseParClic = true; LecturePause(); } };
             activite = DateTime.UtcNow; Activate(); Focus();
-            Ajouter(fichiers, true);
+            attente.Interval = TimeSpan.FromMilliseconds(250); attente.Tick += delegate { LireLot(); };
+            Recevoir(fichiers.Concat(Instance.Prendre())); if (attente.IsEnabled) LireLot();
+            Instance.Recu += Relever; Relever();
             Associations.Actualiser();
             if (!R.FormatsProposes) // une seule fois, sans bloquer la video en cours
             {
@@ -284,15 +287,56 @@ namespace ReSkin36
         // Flux courants seulement : VLC connait aussi des adresses qui filment l'ecran ou la webcam (screen://, dshow://).
         static readonly string[] protocoles = { "http", "https", "rtsp", "rtmp", "rtmps", "rtp", "udp", "mms", "mmsh", "ftp", "ftps", "sftp" };
         public static bool AdresseValide(string a) { int i = a.IndexOf("://", StringComparison.Ordinal); return i > 0 && protocoles.Contains(a.Substring(0, i).ToLowerInvariant()); }
+        [DllImport("shlwapi", CharSet = CharSet.Unicode)] static extern int StrCmpLogicalW(string a, string b); // E2 avant E10, comme l'Explorateur
+        // ---- Videos ouvertes depuis Windows : elles arrivent une par une, dans le desordre, de plusieurs programmes.
+        void Relever()
+        {
+            Dispatcher.BeginInvoke(new Action(delegate
+            {
+                if (fermeture) return; var l = Instance.Prendre(); if (l.Count == 0) return;
+                if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Activate(); Recevoir(l);
+            }));
+        }
+        void Recevoir(IEnumerable<string> entrees)
+        {
+            var n = DateTime.UtcNow; bool ajoute = false;
+            foreach (string e in entrees)
+            {
+                if (e.Contains("://") || Directory.Exists(e) || sousTitres.Contains(System.IO.Path.GetExtension(e)))
+                {
+                    // VLC charge seul les sous-titres qui portent le nom de la video.
+                    if (sousTitres.Contains(System.IO.Path.GetExtension(e)) && (Index < 0 || ajoute || attente.IsEnabled)) continue;
+                    Ajouter(new[] { e }, true); continue;
+                }
+                if (!File.Exists(e)) { Dire("Fichier introuvable"); continue; }
+                if ((n - lotDernier).TotalSeconds > 1.5) { lotDebut = Liste.Count; lotJoue = -1; lotArrive = n; }
+                lotDernier = n; ajoute = true;
+                int i = lotDebut; while (i < Liste.Count && StrCmpLogicalW(Liste[i], e) <= 0) i++;
+                Liste.Insert(i, e); if (Index >= i) Index++; if (lotJoue >= i) lotJoue++;
+                for (int k = 0; k < dejaLus.Count; k++) if (dejaLus[k] >= i) dejaLus[k]++;
+            }
+            if (!ajoute) return;
+            // On laisse arriver les suivantes un court instant, sans faire attendre plus d'une seconde.
+            if (!attente.IsEnabled || (n - lotArrive).TotalMilliseconds < 750) { attente.Stop(); attente.Start(); }
+        }
+        void LireLot()
+        {
+            attente.Stop(); if (fermeture || lotDebut >= Liste.Count) return;
+            // Une video placee avant celle qui vient de demarrer est arrivee en retard : c'est elle la premiere.
+            bool retard = lotJoue > lotDebut && Index == lotJoue && (DateTime.UtcNow - lotLance).TotalSeconds < 3;
+            if (lotJoue < 0 || retard) { lotJoue = lotDebut; lotLance = DateTime.UtcNow; Jouer(lotDebut); } else panneau.Remplir();
+            int nb = Liste.Count - lotDebut; if (nb > 1) Dire(nb + " vidéos dans la liste de lecture");
+        }
+        void FinirLot() { attente.Stop(); lotDernier = DateTime.MinValue; }
         public void Ajouter(IEnumerable<string> entrees, bool jouer)
         {
-            int debut = Liste.Count;
+            FinirLot(); int debut = Liste.Count;
             foreach (string f in entrees)
             {
                 try
                 {
                     if (f.Contains("://")) { if (AdresseValide(f)) Liste.Add(f); else Dire("Adresse non prise en charge"); }
-                    else if (Directory.Exists(f)) Liste.AddRange(Directory.GetFiles(f).Where(x => medias.Contains(System.IO.Path.GetExtension(x))).OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase));
+                    else if (Directory.Exists(f)) Liste.AddRange(Directory.GetFiles(f).Where(x => medias.Contains(System.IO.Path.GetExtension(x))).OrderBy(x => x, Comparer<string>.Create(StrCmpLogicalW)));
                     else if (sousTitres.Contains(System.IO.Path.GetExtension(f)) && Index >= 0) { M.AjouterSousTitres(System.IO.Path.GetFullPath(f)); Dire("Sous-titres ajoutés"); }
                     else if (File.Exists(f)) Liste.Add(System.IO.Path.GetFullPath(f));
                 }
@@ -337,11 +381,11 @@ namespace ReSkin36
         void Precedent() { if (temps > 5000 || Index <= 0) Aller(0); else Jouer(Index - 1); }
         public void Retirer(int i)
         {
-            Liste.RemoveAt(i); dejaLus.Clear();
+            FinirLot(); Liste.RemoveAt(i); dejaLus.Clear();
             if (i == Index) { Stop(); Index = -1; Title = "36VLCReSkin"; } else if (i < Index) Index--;
             panneau.Remplir();
         }
-        public void ViderListe() { Stop(); Liste.Clear(); dejaLus.Clear(); Index = -1; Title = "36VLCReSkin"; panneau.Remplir(); }
+        public void ViderListe() { FinirLot(); Stop(); Liste.Clear(); dejaLus.Clear(); Index = -1; Title = "36VLCReSkin"; panneau.Remplir(); }
         public void BasculerListe() { listeVisible = !listeVisible; RafraichirIcones(); Reveiller(); }
 
         void Aller(long ms)
@@ -596,7 +640,7 @@ namespace ReSkin36
         void Fermer(object s, System.ComponentModel.CancelEventArgs e)
         {
             if (arretFini) return;
-            e.Cancel = true; if (fermeture) return; fermeture = true;
+            e.Cancel = true; if (fermeture) return; fermeture = true; Instance.Fermer();
             if (pret && !Pilule) { R.Largeur = Width; R.Hauteur = Height; }
             R.Enregistrer(); minuterie.Stop(); clic.Stop(); foreach (Window w in OwnedWindows.Cast<Window>().ToList()) w.Hide(); Hide();
             Action fin = delegate { if (arretFini) return; arretFini = true; Application.Current.Shutdown(); };
