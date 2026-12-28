@@ -103,6 +103,10 @@ Rien à installer : le script utilise le compilateur C# fourni avec Windows. Fer
 
 ## Licence
 
-[MIT](LICENSE). VLC n'est pas fourni avec ce projet ; libVLC est sous licence LGPL 2.1 ou ultérieure.
+**Logiciel propriétaire, tous droits réservés** : voir [LICENSE](LICENSE). L'utilisation personnelle et
+gratuite des versions publiées est autorisée ; modifier, redistribuer ou vendre l'application ou son code
+demande l'accord écrit de l'auteur. Les versions 1.0.0 et 1.1.0 restent sous licence MIT.
+
+VLC n'est pas fourni avec ce projet ; libVLC est sous licence LGPL 2.1 ou ultérieure ([NOTICE.md](NOTICE.md)).
 
 Réalisé avec Claude.
